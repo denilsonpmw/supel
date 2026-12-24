@@ -84,6 +84,9 @@ export interface Processo {
   situacao_id: number;
   data_situacao: string;
   data_tce_2?: string;
+  data_pncp_2?: string | null;
+  data_portal_1?: string | null;
+  data_portal_2?: string | null;
   conclusao: boolean;
   observacoes?: string;
   created_at: string;

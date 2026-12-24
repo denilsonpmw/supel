@@ -15,20 +15,34 @@ const formatDate = (date: any): string | null => {
   return null;
 };
 
-// Função utilitária para padronizar NUP para o formato completo
+// Função utilitária para padronizar NIPE/NUP
 function padronizarNupCompleto(input: string): string {
   if (!input) return '';
-  const limpo = input.replace(/[^0-9/]/g, '');
+  const trimmed = input.trim();
+
+  // Novo formato NIPE: XX.XXXXXX.XXXXXX/YYYY-XX (ex: 17.137010.000001/2026-01)
+  if (/^\d{2}\.\d{6}\.\d{6}\/\d{4}-\d{2}$/.test(trimmed)) {
+    return trimmed;
+  }
+
+  // 20 dígitos puros -> formata para NIPE
+  const somenteDigitos = trimmed.replace(/\D/g, '');
+  if (somenteDigitos.length === 20) {
+    return `${somenteDigitos.slice(0, 2)}.${somenteDigitos.slice(2, 8)}.${somenteDigitos.slice(8, 14)}/${somenteDigitos.slice(14, 18)}-${somenteDigitos.slice(18, 20)}`;
+  }
+
+  // Compatibilidade com formato legado NUP (00000.0.000001/2025 ou 000001/2025)
+  const limpo = trimmed.replace(/[^0-9/]/g, '');
   const match = limpo.match(/^(\d{1,6})\/(\d{4})$/);
   if (match && match[1] && match[2]) {
     const numero = match[1].padStart(6, '0');
     const ano = match[2];
     return `00000.0.${numero}/${ano}`;
   }
-  if (/^00000\.0\.\d{6}\/\d{4}$/.test(input)) {
-    return input;
+  if (/^\d{5}\.0\.\d{6}\/\d{4}$/.test(trimmed)) {
+    return trimmed;
   }
-  return limpo;
+  return trimmed;
 }
 
 // Listar processos com filtros e paginação
@@ -61,7 +75,7 @@ export const listarProcessos = async (req: AuthRequest, res: Response) => {
         p.id, p.nup, p.objeto, p.ug_id, p.data_entrada, p.responsavel_id, 
         p.modalidade_id, p.numero_ano, p.rp, p.data_sessao, p.data_pncp, 
         p.data_tce_1, p.valor_estimado, p.valor_realizado, p.desagio, 
-        p.percentual_reducao, p.situacao_id, p.data_situacao, p.data_tce_2, p.data_portal_1, p.data_portal_2, 
+        p.percentual_reducao, p.situacao_id, p.data_situacao, p.data_tce_2, p.data_pncp_2, p.data_portal_1, p.data_portal_2, 
         p.conclusao, p.observacoes, p.created_at, p.updated_at,
         ug.sigla as ug_sigla, ug.nome_completo_unidade,
         r.primeiro_nome, r.nome_responsavel,
@@ -245,6 +259,7 @@ export const listarProcessos = async (req: AuthRequest, res: Response) => {
       situacao_id: row.situacao_id,
       data_situacao: formatDate(row.data_situacao),
       data_tce_2: formatDate(row.data_tce_2),
+      data_pncp_2: formatDate(row.data_pncp_2),
       data_portal_1: formatDate(row.data_portal_1),
       data_portal_2: formatDate(row.data_portal_2),
       conclusao: row.conclusao,
@@ -301,7 +316,7 @@ export const buscarProcesso = async (req: Request, res: Response) => {
         p.id, p.nup, p.objeto, p.ug_id, p.data_entrada, p.responsavel_id, 
         p.modalidade_id, p.numero_ano, p.rp, p.data_sessao, p.data_pncp, 
         p.data_tce_1, p.valor_estimado, p.valor_realizado, p.desagio, 
-        p.percentual_reducao, p.situacao_id, p.data_situacao, p.data_tce_2, p.data_portal_1, p.data_portal_2, 
+        p.percentual_reducao, p.situacao_id, p.data_situacao, p.data_tce_2, p.data_pncp_2, p.data_portal_1, p.data_portal_2, 
         p.conclusao, p.observacoes, p.created_at, p.updated_at,
         ug.sigla as ug_sigla, ug.nome_completo_unidade,
         r.primeiro_nome, r.nome_responsavel,
@@ -343,6 +358,7 @@ export const buscarProcesso = async (req: Request, res: Response) => {
       situacao_id: row.situacao_id,
       data_situacao: formatDate(row.data_situacao),
       data_tce_2: formatDate(row.data_tce_2),
+      data_pncp_2: formatDate(row.data_pncp_2),
       data_portal_1: formatDate(row.data_portal_1),
       data_portal_2: formatDate(row.data_portal_2),
       conclusao: row.conclusao,
@@ -389,7 +405,7 @@ export const criarProcesso = async (req: Request, res: Response) => {
       nup, objeto, ug_id, data_entrada, responsavel_id, modalidade_id, 
       numero_ano, rp, data_sessao, data_pncp, data_tce_1, valor_estimado, 
       valor_realizado, desagio, percentual_reducao, situacao_id, data_situacao, 
-      data_tce_2, data_portal_1, data_portal_2, conclusao, observacoes 
+      data_tce_2, data_pncp_2, data_portal_1, data_portal_2, conclusao, observacoes 
     } = req.body;
 
     // Validações obrigatórias
@@ -443,6 +459,7 @@ export const criarProcesso = async (req: Request, res: Response) => {
     const processedDataTce1 = convertEmptyToNull(data_tce_1) ? toDateLocalBr(data_tce_1) : null;
     const processedDataSituacao = convertEmptyToNull(data_situacao) ? toDateLocalBr(data_situacao) : new Date().toISOString().slice(0, 10);
     const processedDataTce2 = convertEmptyToNull(data_tce_2) ? toDateLocalBr(data_tce_2) : null;
+    const processedDataPncp2 = convertEmptyToNull(data_pncp_2) ? toDateLocalBr(data_pncp_2) : null;
     const processedDataPortal1 = convertEmptyToNull(data_portal_1) ? toDateLocalBr(data_portal_1) : null;
     const processedDataPortal2 = convertEmptyToNull(data_portal_2) ? toDateLocalBr(data_portal_2) : null;
 
@@ -464,8 +481,8 @@ export const criarProcesso = async (req: Request, res: Response) => {
         nup, objeto, ug_id, data_entrada, responsavel_id, modalidade_id, 
         numero_ano, rp, data_sessao, data_pncp, data_tce_1, valor_estimado, 
         valor_realizado, desagio, percentual_reducao, situacao_id, data_situacao, 
-        data_tce_2, data_portal_1, data_portal_2, conclusao, observacoes
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22)
+        data_tce_2, data_pncp_2, data_portal_1, data_portal_2, conclusao, observacoes
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23)
       RETURNING *
     `;
 
@@ -488,6 +505,7 @@ export const criarProcesso = async (req: Request, res: Response) => {
       situacao_id, 
       processedDataSituacao, 
       processedDataTce2, 
+      processedDataPncp2,
       processedDataPortal1,
       processedDataPortal2,
       conclusao || false, 
@@ -519,7 +537,7 @@ export const atualizarProcesso = async (req: Request, res: Response) => {
       nup, objeto, ug_id, data_entrada, responsavel_id, modalidade_id, 
       numero_ano, rp, data_sessao, data_pncp, data_tce_1, valor_estimado, 
       valor_realizado, desagio, percentual_reducao, situacao_id, data_situacao, 
-      data_tce_2, data_portal_1, data_portal_2, conclusao, observacoes 
+      data_tce_2, data_pncp_2, data_portal_1, data_portal_2, conclusao, observacoes 
     } = req.body;
 
     // Verificar se processo existe e obter dados atuais
@@ -587,6 +605,7 @@ export const atualizarProcesso = async (req: Request, res: Response) => {
     const processedDataTce1 = convertEmptyToNull(data_tce_1) ? toDateLocalBr(data_tce_1) : null;
     const processedDataSituacao = convertEmptyToNull(data_situacao) ? toDateLocalBr(data_situacao) : null;
     const processedDataTce2 = convertEmptyToNull(data_tce_2) ? toDateLocalBr(data_tce_2) : null;
+    const processedDataPncp2 = convertEmptyToNull(data_pncp_2) ? toDateLocalBr(data_pncp_2) : null;
     const processedDataPortal1 = convertEmptyToNull(data_portal_1) ? toDateLocalBr(data_portal_1) : null;
     const processedDataPortal2 = convertEmptyToNull(data_portal_2) ? toDateLocalBr(data_portal_2) : null;
 
@@ -623,12 +642,13 @@ export const atualizarProcesso = async (req: Request, res: Response) => {
         situacao_id = COALESCE($16, situacao_id),
         data_situacao = COALESCE($17, data_situacao),
         data_tce_2 = COALESCE($18, data_tce_2),
-        data_portal_1 = COALESCE($19, data_portal_1),
-        data_portal_2 = COALESCE($20, data_portal_2),
-        conclusao = COALESCE($21, conclusao),
-        observacoes = COALESCE($22, observacoes),
+        data_pncp_2 = COALESCE($19, data_pncp_2),
+        data_portal_1 = COALESCE($20, data_portal_1),
+        data_portal_2 = COALESCE($21, data_portal_2),
+        conclusao = COALESCE($22, conclusao),
+        observacoes = COALESCE($23, observacoes),
         updated_at = NOW()
-      WHERE id = $23
+      WHERE id = $24
       RETURNING *
     `;
 
@@ -651,6 +671,7 @@ export const atualizarProcesso = async (req: Request, res: Response) => {
       situacao_id, 
       processedDataSituacao, 
       processedDataTce2, 
+      processedDataPncp2,
       processedDataPortal1,
       processedDataPortal2,
       conclusao, 
@@ -712,7 +733,7 @@ export const estatisticasProcessoIndividual = async (req: Request, res: Response
         p.id, p.nup, p.objeto, p.ug_id, p.data_entrada, p.responsavel_id, 
         p.modalidade_id, p.numero_ano, p.rp, p.data_sessao, p.data_pncp, 
         p.data_tce_1, p.valor_estimado, p.valor_realizado, p.desagio, 
-        p.percentual_reducao, p.situacao_id, p.data_situacao, p.data_tce_2, p.data_portal_1, p.data_portal_2, 
+        p.percentual_reducao, p.situacao_id, p.data_situacao, p.data_tce_2, p.data_pncp_2, p.data_portal_1, p.data_portal_2, 
         p.conclusao, p.observacoes, p.created_at, p.updated_at,
         ug.sigla as ug_sigla, ug.nome_completo_unidade,
         r.primeiro_nome, r.nome_responsavel,
@@ -1130,6 +1151,7 @@ export const importarProcessosCSV = async (req: Request, res: Response) => {
           situacao_id: situacaoId,
           data_situacao: validRow.data_situacao || new Date().toISOString().split('T')[0],
           data_tce_2: validRow.data_tce_2 || null,
+          data_pncp_2: validRow.data_pncp_2 || null,
           data_portal_1: validRow.data_portal_1 || null,
           data_portal_2: validRow.data_portal_2 || null,
           conclusao: validRow.conclusao === 'true' || validRow.conclusao === 'verdadeiro' || validRow.conclusao === '1' || validRow.conclusao?.toLowerCase() === 'sim',
@@ -1141,8 +1163,8 @@ export const importarProcessosCSV = async (req: Request, res: Response) => {
           INSERT INTO processos (
             nup, objeto, ug_id, data_entrada, responsavel_id, modalidade_id, 
             numero_ano, rp, data_sessao, data_pncp, data_tce_1, valor_estimado, 
-            valor_realizado, situacao_id, data_situacao, data_tce_2, data_portal_1, data_portal_2, conclusao, observacoes
-          ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)
+            valor_realizado, situacao_id, data_situacao, data_tce_2, data_pncp_2, data_portal_1, data_portal_2, conclusao, observacoes
+          ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21)
         `;
 
         await pool.query(insertQuery, [
@@ -1162,6 +1184,7 @@ export const importarProcessosCSV = async (req: Request, res: Response) => {
           processedData.situacao_id,
           processedData.data_situacao,
           processedData.data_tce_2,
+          processedData.data_pncp_2,
           processedData.data_portal_1,
           processedData.data_portal_2,
           processedData.conclusao,

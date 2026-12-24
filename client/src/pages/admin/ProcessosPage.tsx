@@ -98,6 +98,7 @@ interface Processo {
   situacao_id: number;
   data_situacao: string;
   data_tce_2?: string;
+  data_pncp_2?: string | null;
   data_portal_1?: string | null;
   data_portal_2?: string | null;
   conclusao: boolean;
@@ -142,6 +143,7 @@ interface ProcessoForm {
   situacao_id: number | '';
   data_situacao: string;
   data_tce_2: string;
+  data_pncp_2: string;
   data_portal_1: string;
   data_portal_2: string;
   conclusao: boolean;
@@ -242,6 +244,7 @@ const ProcessosPage: React.FC = () => {
     situacao: true,
     data_situacao: true,
     data_tce_2: false,
+    data_pncp_2: false,
     data_portal_1: false,
     data_portal_2: false,
     conclusao: false,
@@ -277,6 +280,7 @@ const ProcessosPage: React.FC = () => {
     situacao_id: '',
     data_situacao: new Date().toISOString().split('T')[0],
     data_tce_2: '',
+    data_pncp_2: '',
     data_portal_1: '',
     data_portal_2: '',
     conclusao: false,
@@ -332,7 +336,7 @@ const ProcessosPage: React.FC = () => {
     }] : []),
     {
       id: 'nup',
-      label: 'NUP',
+      label: 'NIPE',
       minWidth: 120,
       sortable: true,
       format: (value: string, row?: Processo) => (
@@ -525,6 +529,14 @@ const ProcessosPage: React.FC = () => {
       align: 'center',
       sortable: true,
       format: (value: string) => formatDate(value)
+    },
+    {
+      id: 'data_pncp_2',
+      label: 'Data PNCP 2',
+      minWidth: 110,
+      align: 'center',
+      sortable: true,
+      format: (value: string) => value ? formatDate(value) : '-'
     },
     {
       id: 'data_tce_2',
@@ -723,6 +735,7 @@ const ProcessosPage: React.FC = () => {
           data_pncp: processoParaEditar.data_pncp || '',
           data_tce_1: processoParaEditar.data_tce_1 || '',
           data_tce_2: processoParaEditar.data_tce_2 || '',
+          data_pncp_2: processoParaEditar.data_pncp_2 || '',
           data_portal_1: processoParaEditar.data_portal_1 || '',
           data_portal_2: processoParaEditar.data_portal_2 || '',
           valor_estimado: processoParaEditar.valor_estimado || '',
@@ -822,6 +835,7 @@ const ProcessosPage: React.FC = () => {
       data_pncp: '',
       data_tce_1: '',
       data_tce_2: '',
+      data_pncp_2: '',
       data_portal_1: '',
       data_portal_2: '',
       valor_estimado: '',
@@ -858,6 +872,7 @@ const ProcessosPage: React.FC = () => {
         data_pncp: processo.data_pncp ? processo.data_pncp.split('T')[0] : '',
         data_tce_1: processo.data_tce_1 ? processo.data_tce_1.split('T')[0] : '',
         data_tce_2: processo.data_tce_2 ? processo.data_tce_2.split('T')[0] : '',
+        data_pncp_2: processo.data_pncp_2 ? processo.data_pncp_2.split('T')[0] : '',
         data_portal_1: processo.data_portal_1 ? processo.data_portal_1.split('T')[0] : '',
         data_portal_2: processo.data_portal_2 ? processo.data_portal_2.split('T')[0] : '',
         valor_estimado: processo.valor_estimado,
@@ -882,28 +897,34 @@ const ProcessosPage: React.FC = () => {
     resetForm();
   };
 
-  // Função para padronizar NUP para o formato 000001/2025
+  // Função para padronizar NIPE (novo formato: 17.137010.000001/2026-01) ou manter NUP legado
   const padronizarNup = (input: string): string => {
     if (!input) return '';
-    // Extrai apenas dígitos e barra
-    let limpo = input.replace(/[^0-9/]/g, '');
-    // Extrai número e ano
+    const trimmed = input.trim();
+    if (/^\d{2}\.\d{6}\.\d{6}\/\d{4}-\d{2}$/.test(trimmed)) {
+      return trimmed;
+    }
+    const digitos = trimmed.replace(/\D/g, '');
+    if (digitos.length === 20) {
+      return `${digitos.slice(0, 2)}.${digitos.slice(2, 8)}.${digitos.slice(8, 14)}/${digitos.slice(14, 18)}-${digitos.slice(18, 20)}`;
+    }
+    // Compatibilidade com NUP legado
+    let limpo = trimmed.replace(/[^0-9/]/g, '');
     const match = limpo.match(/^(\d{1,6})\/(\d{4})$/);
     if (match) {
       const numero = match[1].padStart(6, '0');
       const ano = match[2];
       return `00000.0.${numero}/${ano}`;
     }
-    // Se já está no formato completo, retorna como está
-    if (/^00000\.0\.\d{6}\/\d{4}$/.test(input)) {
-      return input;
+    if (/^\d{5}\.0\.\d{6}\/\d{4}$/.test(trimmed)) {
+      return trimmed;
     }
-    return limpo;
+    return trimmed;
   };
 
   const handleSave = async () => {
-    if (processoForm.nup.length !== 11) {
-      showSnackbar('O NUP deve conter 6 dígitos, uma barra e 4 dígitos do ano (ex: 000001/2025)', 'error');
+    if (!validarNup(processoForm.nup)) {
+      showSnackbar('O NIPE deve estar no formato XX.XXXXXX.XXXXXX/YYYY-XX (ex: 17.137010.000001/2026-01)', 'error');
       return;
     }
 
@@ -951,7 +972,7 @@ const ProcessosPage: React.FC = () => {
     } catch (error: any) {
       // Verifica se é erro de NUP duplicado
       if (error?.response?.data?.error && error.response.data.error.includes('NUP já existe')) {
-        showSnackbar('Já existe um processo cadastrado com este NUP.', 'error');
+        showSnackbar('Já existe um processo cadastrado com este NIPE.', 'error');
       } else {
         showSnackbar('Erro ao salvar processo', 'error');
       }
@@ -1052,14 +1073,14 @@ const ProcessosPage: React.FC = () => {
     });
   };
 
-  // Máscara para NUP: 6 dígitos + "/" + 4 dígitos de ano
+  // Máscara para NIPE: XX.XXXXXX.XXXXXX/YYYY-XX (ex: 17.137010.000001/2026-01)
   const aplicarMascaraNup = (valor: string): string => {
-    // Mantém apenas dígitos
-    const digitos = valor.replace(/\D/g, '');
-    if (digitos.length <= 6) return digitos; // Ainda digitando a parte do número
-    const numero = digitos.slice(0, 6);
-    const ano = digitos.slice(6, 10);
-    return `${numero}/${ano}`;
+    const digitos = valor.replace(/\D/g, '').slice(0, 20);
+    if (digitos.length <= 2) return digitos;
+    if (digitos.length <= 8) return `${digitos.slice(0, 2)}.${digitos.slice(2)}`;
+    if (digitos.length <= 14) return `${digitos.slice(0, 2)}.${digitos.slice(2, 8)}.${digitos.slice(8)}`;
+    if (digitos.length <= 18) return `${digitos.slice(0, 2)}.${digitos.slice(2, 8)}.${digitos.slice(8, 14)}/${digitos.slice(14)}`;
+    return `${digitos.slice(0, 2)}.${digitos.slice(2, 8)}.${digitos.slice(8, 14)}/${digitos.slice(14, 18)}-${digitos.slice(18, 20)}`;
   };
 
   // Máscara para Número/Ano: 3 dígitos + "/" + 4 dígitos
@@ -1234,22 +1255,26 @@ const ProcessosPage: React.FC = () => {
     return input;
   };
 
-  // Função para formatar NUP para exibição (formato compacto)
+  // Função para formatar NIPE/NUP para exibição
   const formatNupExibicao = (nupCompleto: string): string => {
     if (!nupCompleto) return '';
 
-    // Extrai apenas o número e ano do NUP completo (formato: 00000.0.000001/2025)
+    // Novo formato NIPE: exibe completo (ex: 17.137010.000001/2026-01)
+    if (/^\d{2}\.\d{6}\.\d{6}\/\d{4}-\d{2}$/.test(nupCompleto)) {
+      return nupCompleto;
+    }
+
+    // Legado: extrai número e ano do NUP completo (formato: 00000.0.000001/2025)
     const match = nupCompleto.match(/^\d{5}\.0\.(\d{6})\/(\d{4})$/);
     if (match) {
-      const numero = match[1]; // Mantém os zeros à esquerda
+      const numero = match[1];
       const ano = match[2];
       return `${numero}/${ano}`;
     }
 
-    // Se não for formato completo, tenta extrair número/ano de outros formatos
     const matchSimples = nupCompleto.match(/^(\d{1,6})\/(\d{4})$/);
     if (matchSimples) {
-      const numero = matchSimples[1].padStart(6, '0'); // Adiciona zeros à esquerda
+      const numero = matchSimples[1].padStart(6, '0');
       const ano = matchSimples[2];
       return `${numero}/${ano}`;
     }
@@ -1257,19 +1282,18 @@ const ProcessosPage: React.FC = () => {
     return nupCompleto;
   };
 
-  // Função para validar formato do NUP
+  // Função para validar formato do NIPE (ou NUP legado)
   const validarNup = (nup: string): boolean => {
     if (!nup) return false;
 
-    // Formato completo: 5 dígitos + ponto + zero + ponto + 6 dígitos + barra + 4 dígitos
-    // Exemplo: 00001.0.052025/2025
-    const formatoCompleto = /^\d{5}\.0\.\d{6}\/\d{4}$/;
+    // Novo formato NIPE: XX.XXXXXX.XXXXXX/YYYY-XX (ex: 17.137010.000001/2026-01)
+    const formatoNipe = /^\d{2}\.\d{6}\.\d{6}\/\d{4}-\d{2}$/;
 
-    // Formato simples: 6 dígitos + barra + 4 dígitos
-    // Exemplo: 052025/2025
+    // Formatos legados NUP (compatibilidade com registros anteriores)
+    const formatoCompleto = /^\d{5}\.0\.\d{6}\/\d{4}$/;
     const formatoSimples = /^\d{6}\/\d{4}$/;
 
-    return formatoCompleto.test(nup) || formatoSimples.test(nup);
+    return formatoNipe.test(nup) || formatoCompleto.test(nup) || formatoSimples.test(nup);
   };
 
   // Handler para mudança do campo NUP
@@ -1460,8 +1484,9 @@ const ProcessosPage: React.FC = () => {
       'data_sessao',
       'data_pncp',
       'data_tce_1',
-      'data_tce_2',
       'data_portal_1',
+      'data_pncp_2',
+      'data_tce_2',
       'data_portal_2',
       'valor_realizado',
       'conclusao',
@@ -1767,7 +1792,7 @@ const ProcessosPage: React.FC = () => {
               <TextField
                 fullWidth
                 size="small"
-                placeholder="Buscar por NUP, objeto ou número/ano..."
+                placeholder="Buscar por NIPE, objeto ou número/ano..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 InputProps={{
@@ -2007,29 +2032,16 @@ const ProcessosPage: React.FC = () => {
               <Grid item xs={12} md={6}>
                 <TextField
                   fullWidth
-                  label="NUP *"
+                  label="NIPE *"
                   value={processoForm.nup}
                   onChange={(e) => {
-                    let valor = e.target.value.replace(/[^0-9/]/g, '');
-                    // Se o usuário digitar a barra, completa com zeros à esquerda
-                    if (valor.includes('/')) {
-                      const partes = valor.split('/');
-                      let numero = partes[0].padStart(6, '0').slice(-6);
-                      let ano = partes[1] ? partes[1].slice(0, 4) : '';
-                      valor = numero + '/' + ano;
-                    } else {
-                      // Máscara automática: exige 6 dígitos + 4 do ano
-                      if (valor.length > 10) valor = valor.slice(0, 10);
-                      if (valor.length >= 7) {
-                        valor = valor.slice(0, 6) + '/' + valor.slice(6, 10);
-                      }
-                    }
-                    setProcessoForm(prev => ({ ...prev, nup: valor }));
+                    const mascarado = aplicarMascaraNup(e.target.value);
+                    setProcessoForm(prev => ({ ...prev, nup: mascarado }));
                   }}
-                  placeholder="000001/2025"
-                  helperText="Digite 6 dígitos do número e 4 do ano (ex: 000001/2025)"
-                  inputProps={{ maxLength: 11 }}
-                  error={processoForm.nup.length > 0 && processoForm.nup.length !== 11}
+                  placeholder="17.137010.000001/2026-01"
+                  helperText="Formato: 17.137010.000001/2026-01"
+                  inputProps={{ maxLength: 24 }}
+                  error={processoForm.nup.length > 0 && !validarNup(processoForm.nup)}
                 />
               </Grid>
 
@@ -2258,30 +2270,6 @@ const ProcessosPage: React.FC = () => {
               <Grid item xs={12} md={4}>
                 <TextField
                   fullWidth
-                  label="Data TCE 2"
-                  type="date"
-                  value={processoForm.data_tce_2}
-                  onChange={(e) => setProcessoForm(prev => ({
-                    ...prev,
-                    data_tce_2: e.target.value
-                  }))}
-                  InputLabelProps={{ shrink: true }}
-                  sx={{
-                    '& input[type="date"]::-webkit-calendar-picker-indicator': {
-                      filter: mode === 'dark' ? 'invert(1) brightness(1.2)' : 'none',
-                      transform: 'scale(1.2)',
-                      cursor: 'pointer'
-                    },
-                    '& input[type="date"]::-webkit-datetime-edit': {
-                      color: mode === 'dark' ? '#fff' : 'inherit'
-                    }
-                  }}
-                />
-              </Grid>
-
-              <Grid item xs={12} md={4}>
-                <TextField
-                  fullWidth
                   label="Portal Transparência 1"
                   type="date"
                   value={processoForm.data_portal_1}
@@ -2303,7 +2291,55 @@ const ProcessosPage: React.FC = () => {
                 />
               </Grid>
 
+              <Grid item xs={12} md={4}>
+                <TextField
+                  fullWidth
+                  label="Data PNCP 2"
+                  type="date"
+                  value={processoForm.data_pncp_2}
+                  onChange={(e) => setProcessoForm(prev => ({
+                    ...prev,
+                    data_pncp_2: e.target.value
+                  }))}
+                  InputLabelProps={{ shrink: true }}
+                  sx={{
+                    '& input[type="date"]::-webkit-calendar-picker-indicator': {
+                      filter: mode === 'dark' ? 'invert(1) brightness(1.2)' : 'none',
+                      transform: 'scale(1.2)',
+                      cursor: 'pointer'
+                    },
+                    '& input[type="date"]::-webkit-datetime-edit': {
+                      color: mode === 'dark' ? '#fff' : 'inherit'
+                    }
+                  }}
+                />
+              </Grid>
+
               {/* Terceira linha - 3 colunas */}
+              <Grid item xs={12} md={4}>
+                <TextField
+                  fullWidth
+                  label="Data TCE 2"
+                  type="date"
+                  value={processoForm.data_tce_2}
+                  onChange={(e) => setProcessoForm(prev => ({
+                    ...prev,
+                    data_tce_2: e.target.value
+                  }))}
+                  InputLabelProps={{ shrink: true }}
+                  sx={{
+                    '& input[type="date"]::-webkit-calendar-picker-indicator': {
+                      filter: mode === 'dark' ? 'invert(1) brightness(1.2)' : 'none',
+                      transform: 'scale(1.2)',
+                      cursor: 'pointer'
+                    },
+                    '& input[type="date"]::-webkit-datetime-edit': {
+                      color: mode === 'dark' ? '#fff' : 'inherit'
+                    }
+                  }}
+                />
+              </Grid>
+
               <Grid item xs={12} md={4}>
                 <TextField
                   fullWidth
@@ -2935,7 +2971,7 @@ const ProcessosPage: React.FC = () => {
                       <TableHead>
                         <TableRow>
                           <TableCell>Linha</TableCell>
-                          <TableCell>NUP</TableCell>
+                          <TableCell>NIPE</TableCell>
                           <TableCell>Status</TableCell>
                           <TableCell>Mensagem</TableCell>
                         </TableRow>
