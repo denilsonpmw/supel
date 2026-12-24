@@ -1,0 +1,3 @@
+ALTER TABLE processos 
+ADD COLUMN IF NOT EXISTS data_portal_1 DATE,
+ADD COLUMN IF NOT EXISTS data_portal_2 DATE;

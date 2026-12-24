@@ -1,0 +1,2 @@
+ALTER TABLE processos
+ADD COLUMN IF NOT EXISTS data_pncp_2 DATE;
