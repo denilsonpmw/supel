@@ -535,18 +535,19 @@ export const getProcessosCriticos = async (req: AuthRequest, res: Response, next
         r.nome_responsavel,
         s.nome_situacao,
         s.cor_hex,
-        p.data_situacao,
-        (CURRENT_DATE - p.data_situacao) as dias_parado,
+        TO_CHAR(p.data_situacao, 'YYYY-MM-DD') as data_situacao,
+        (CURRENT_DATE - p.data_situacao::date) as dias_parado,
         p.valor_estimado
       FROM processos p
       JOIN unidades_gestoras ug ON p.ug_id = ug.id
       JOIN responsaveis r ON p.responsavel_id = r.id
       JOIN situacoes s ON p.situacao_id = s.id
-      WHERE (CURRENT_DATE - p.data_situacao) > 30
+      WHERE p.data_situacao IS NOT NULL
+      AND (CURRENT_DATE - p.data_situacao::date) > 30
       AND s.eh_finalizadora = false
       ${userFilter}
       AND (p.conclusao = false OR EXTRACT(YEAR FROM p.data_entrada) = EXTRACT(YEAR FROM CURRENT_DATE))
-      ORDER BY dias_parado DESC
+      ORDER BY p.data_situacao::date ASC, p.id ASC
       LIMIT 20
     `;
 

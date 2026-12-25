@@ -318,7 +318,18 @@ const DashboardPage: React.FC = () => {
       // Capturar estatísticas de filtro da evolução
       setEstatisticasEvolucao(evolutionResponse.data.estatisticas_filtro || null);
 
-      setProcessosCriticos(criticosResponse.data.data || []);
+      const criticosOrdenados = [...(criticosResponse.data.data || [])].sort(
+        (a: ProcessoCritico, b: ProcessoCritico) => {
+          const dataA = (a.data_situacao || '').split('T')[0];
+          const dataB = (b.data_situacao || '').split('T')[0];
+          if (!dataA && !dataB) return a.id - b.id;
+          if (!dataA) return 1;
+          if (!dataB) return -1;
+          const cmp = dataA.localeCompare(dataB);
+          return cmp !== 0 ? cmp : a.id - b.id;
+        }
+      );
+      setProcessosCriticos(criticosOrdenados);
 
     } catch (err) {
       console.error('❌ Erro ao carregar dados do dashboard:', err);
