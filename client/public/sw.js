@@ -1,5 +1,5 @@
 
-const CACHE_NAME = 'supel-v1.16.0';
+const CACHE_NAME = 'supel-v1.16.1';
 const urlsToCache = [
   '/',
   '/manifest.json',
